@@ -93,8 +93,7 @@
 
             <div class="mode-switch">
               <button id="mode-focus" class="mode-btn active" onclick="setTimerMode('focus')">專注</button>
-              <button id="mode-short" class="mode-btn" onclick="setTimerMode('short')">短休</button>
-              <button id="mode-long" class="mode-btn" onclick="setTimerMode('long')">長休</button>
+              <button id="mode-rest" class="mode-btn" onclick="setTimerMode('rest')">休息</button>
             </div>
 
             <div class="duration-customizer">
@@ -105,7 +104,7 @@
               </div>
               <div class="quick-presets">
                 <button type="button" class="preset-chip" onclick="setQuickMinutes(15)">15分</button>
-                <button type="button" class="preset-chip" onclick="setQuickMinutes(25)">25分</button>
+                <button type="button" class="preset-chip" onclick="setQuickMinutes(30)">30分</button>
                 <button type="button" class="preset-chip" onclick="setQuickMinutes(45)">45分</button>
                 <button type="button" class="preset-chip" onclick="setQuickMinutes(60)">60分</button>
               </div>
@@ -127,7 +126,6 @@
             <div class="controls-row">
               <button id="start-pause-btn" class="btn btn-primary" onclick="toggleTimer()">▶ 開始專注</button>
               <button class="btn" onclick="resetTimer()">↺ 重設</button>
-              <button class="btn btn-sage" onclick="quickTestComplete()">⚡ 5 秒測試完成</button>
             </div>
           </div>
 
@@ -158,11 +156,6 @@
                 <input id="volume-slider" type="range" min="0" max="1" step="0.05" value="0.7" oninput="changeAudioVolume(this.value)" />
               </div>
             </div>
-
-            <details class="inline-editor">
-              <summary>✎ 在專注頁直接新增 / 上傳歌單</summary>
-              <div id="playlist-editor-slot-focus"></div>
-            </details>
           </div>
         </div>
       </section>
@@ -293,7 +286,7 @@
     const STORAGE_KEY = 'warm_wood_pomodoro_sidebar_v1';
     const IDB_NAME = 'WarmWoodAudioDB';
     const IDB_STORE = 'uploadedTracks';
-    const DEFAULT_DURATIONS = { focus: 25, short: 5, long: 15 };
+    const DEFAULT_DURATIONS = { focus: 25, rest: 5 };
     const VIBE_LABELS = {
       rain: '🌧️ 雨聲白噪音', lofi: '🎹 溫暖 Lo-Fi 琴音',
       forest: '🍃 森林微風音景', chime: '🕰️ 柔和木質節拍', uploaded: '💿 自訂上傳音樂'
@@ -400,8 +393,7 @@
         const b = createEmptyState();
         const durations = {
           focus: Math.max(1, Math.min(180, Number(p.durations?.focus) || 25)),
-          short: Math.max(1, Math.min(180, Number(p.durations?.short) || 5)),
-          long: Math.max(1, Math.min(180, Number(p.durations?.long) || 15))
+          rest: Math.max(1, Math.min(180, Number(p.durations?.rest) || 5))
         };
         const mode = durations[p.timerMode] ? p.timerMode : 'focus';
         return {
@@ -658,14 +650,17 @@
     }
     function setQuickMinutes(m) { document.getElementById('custom-minutes-input').value = m; applyCustomMinutes(); }
     function applyModeButtonsUI() {
-      ['focus','short','long'].forEach(m => {
-        document.getElementById('mode-'+m).textContent = `${m==='focus'?'專注':m==='short'?'短休':'長休'} ${state.durations[m]} 分`;
-        document.getElementById('mode-'+m).classList.toggle('active', timerMode===m);
+      ['focus', 'rest'].forEach(m => {
+        document.getElementById('mode-' + m).textContent =
+          `${m === 'focus' ? '專注' : '休息'} ${state.durations[m]} 分`;
+        document.getElementById('mode-' + m).classList.toggle('active', timerMode === m);
       });
       document.getElementById('custom-minutes-input').value = state.durations[timerMode];
-      document.getElementById('phase-label').textContent = timerMode==='focus'?'專注模式':timerMode==='short'?'短休模式':'長休模式';
-      document.getElementById('start-pause-btn').textContent = isRunning?'⏸ 暫停':(timerMode==='focus'?'▶ 開始專注':'▶ 開始計時');
-    }
+      document.getElementById('phase-label').textContent =
+        timerMode === 'focus' ? '專注模式' : '休息模式';
+      document.getElementById('start-pause-btn').textContent =
+        isRunning ? '⏸ 暫停' : (timerMode === 'focus' ? '▶ 開始專注' : '▶ 開始計時');
+   }
     function setTimerMode(m) { pauseTimer(); timerMode=m; remainingSec=getModeTotalSeconds(m); applyModeButtonsUI(); updateTimerDisplay(); saveState(); }
     function toggleTimer() { isRunning ? pauseTimer() : startTimer(); }
     function startTimer() {
