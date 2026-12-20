@@ -304,9 +304,21 @@
     }
     function createEmptyState() {
       return {
-        tracks: [], selectedTrackId: null, todos: [], activeGoalId: null,
-        moods: [], completedPomodoros: 0, durations: { ...DEFAULT_DURATIONS },
-        timerMode: 'focus', remainingSec: DEFAULT_DURATIONS.focus * 60, volume: 0.7
+        tracks: [
+          { id: 'preset-rain',   title: '深夜雨聲',   sourceType: 'url', url: 'rain.mp3',   vibe: 'uploaded', note: '專案內建 MP3' },
+          { id: 'preset-lofi',   title: '暖木 Lo-Fi', sourceType: 'url', url: 'lofi.mp3',   vibe: 'uploaded', note: '專案內建 MP3' },
+          { id: 'preset-forest', title: '森林微風',   sourceType: 'url', url: 'forest.mp3', vibe: 'uploaded', note: '專案內建 MP3' },
+          { id: 'preset-chime',  title: '木質節拍',   sourceType: 'url', url: 'chime.mp3',  vibe: 'uploaded', note: '專案內建 MP3' }
+        ],
+        selectedTrackId: 'preset-rain',
+        todos: [],
+        activeGoalId: null,
+        moods: [],
+        completedPomodoros: 0,
+        durations: { ...DEFAULT_DURATIONS },
+        timerMode: 'focus',
+        remainingSec: DEFAULT_DURATIONS.focus * 60,
+        volume: 0.7
       };
     }
 
@@ -342,20 +354,25 @@
         document.getElementById('nav-' + v).classList.toggle('active', v === view);
       });
       document.getElementById('view-focus').classList.toggle('active', view === 'focus');
-      document.getElementById('sidebar').classList.remove('open');
+     document.getElementById('sidebar').classList.remove('open');
 
       if (view === 'focus') {
         mountPlaylistEditor('playlist-editor-slot-focus');
-        renderFocusTracks(); renderFocusGoal(); updateNowPlayingUI();
+        renderFocusTracks();
+        renderFocusGoal();
+        updateNowPlayingUI();
       } else if (view === 'playlist') {
         mountPlaylistEditor('playlist-editor-slot-page');
         renderHubTracks();
       } else if (view === 'mood') {
-        renderCalendar(); renderSelectedDayDetail(); renderMoods();
+        renderCalendar();
+        renderSelectedDayDetail();
+        renderMoods();
       } else if (view === 'todo') {
         renderTodos();
       } else {
-        renderStats(); renderHomeGoal();
+        renderStats();
+        renderHomeGoal();
       }
     }
     // IndexedDB
@@ -547,23 +564,49 @@
     function stopAllAudioEngines() { if (ambientTimer) { clearInterval(ambientTimer); ambientTimer = null; } uploadedAudioEl.pause(); }
     async function startAudioPlayback() {
       const t = state.tracks.find(x => x.id === state.selectedTrackId) || state.tracks[0];
-      if (!t) return alert('請先新增或上傳曲目。');
-      state.selectedTrackId = t.id; saveState(); stopAllAudioEngines();
-      if (t.sourceType === 'uploaded') {
-        const blob = await getAudioBlobFromIDB(t.id);
-        if (!blob) return alert('找不到音檔，請重新上傳。');
-        if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
-        currentObjectUrl = URL.createObjectURL(blob);
-        uploadedAudioEl.src = currentObjectUrl; uploadedAudioEl.volume = state.volume ?? 0.7;
-        await uploadedAudioEl.play(); isPlayingAudio = true;
-      } else {
-        ensureAudioContext(); isPlayingAudio = true;
-        const notes = ({ lofi:[261.63,329.63,392,493.88], rain:[220,277.18,329.63,440], forest:[196,293.66,392,493.88], chime:[523.25,659.25,783.99] })[t.vibe] || [261.63,329.63,392];
-        let step = 0;
-        const run = () => { if (isPlayingAudio) playSoftTone(notes[step++ % notes.length], 1.2, 'triangle', 0.05); };
-        run(); ambientTimer = setInterval(run, 1800);
+      if (!t) return alert('目前沒有曲目，請先新增或上傳 MP3。');
+
+      state.selectedTrackId = t.id;
+      saveState();
+      uploadedAudioEl.pause();
+
+      try {
+        let audioSrc = '';
+
+        if (t.sourceType === 'uploaded') {
+      // 使用者自己從手機/電腦上傳的音檔（從 IndexedDB 讀取）
+          const blob = await getAudioBlobFromIDB(t.id);
+          if (!blob || blob.size === 0) {
+            isPlayingAudio = false;
+            updateNowPlayingUI();
+            return alert('找不到這首上傳的音檔，請重新上傳。');
+          }
+          if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+          currentObjectUrl = URL.createObjectURL(blob);
+          audioSrc = currentObjectUrl;
+        } else if (t.sourceType === 'url' && t.url) {
+          audioSrc = t.url;
+        } else {
+          isPlayingAudio = false;
+          updateNowPlayingUI();
+          return alert('這首曲目沒有設定音檔路徑。');
+        }
+
+        uploadedAudioEl.playsInline = true;
+        uploadedAudioEl.preload = 'auto';
+        uploadedAudioEl.src = audioSrc;
+        uploadedAudioEl.volume = state.volume ?? 0.7;
+        uploadedAudioEl.load();
+        await uploadedAudioEl.play();
+        isPlayingAudio = true;
+      } catch (err) {
+        console.error('音檔播放失敗：', err);
+        isPlayingAudio = false;
+        alert('播放失敗！請確認 music 資料夾內有對應的 MP3 檔，或手機是否為無痕模式。');
       }
-      updateNowPlayingUI(); renderFocusTracks();
+
+      updateNowPlayingUI();
+      renderFocusTracks();
     }
     function stopAudioPlayback() { isPlayingAudio = false; stopAllAudioEngines(); updateNowPlayingUI(); renderFocusTracks(); }
     function toggleAudioPlayback() { isPlayingAudio ? stopAudioPlayback() : startAudioPlayback(); }
