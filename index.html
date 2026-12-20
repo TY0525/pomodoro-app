@@ -154,6 +154,8 @@
               <div class="volume-row">
                 <span>🔊 音量</span>
                 <input id="volume-slider" type="range" min="0" max="1" step="0.05" value="0.7" oninput="changeAudioVolume(this.value)" />
+                <span id="volume-percent">70%</span>
+                <button id="mute-toggle-btn" type="button" class="btn btn-sm" onclick="toggleMuteAudio()">靜音</button>
               </div>
             </div>
           </div>
@@ -565,8 +567,26 @@
     }
 
     // 音訊
-    function changeAudioVolume(v) { state.volume = Number(v); uploadedAudioEl.volume = state.volume; saveState(); }
-    function ensureAudioContext() {
+    function changeAudioVolume(v) {
+      const vol = Math.max(0, Math.min(1, Number(v)));
+      state.volume = vol;
+      try {
+        uploadedAudioEl.volume = vol;
+        if (vol === 0) uploadedAudioEl.muted = true;
+        else uploadedAudioEl.muted = false;
+      } catch (err) {
+        console.warn('行動裝置限制修改音訊音量：', err);
+      }
+      const label = document.getElementById('volume-percent');
+      if (label) label.textContent = `${Math.round(vol * 100)}%`;
+      saveState();
+    }
+
+    function toggleMuteAudio() {
+      uploadedAudioEl.muted = !uploadedAudioEl.muted;
+      const btn = document.getElementById('mute-toggle-btn');
+      if (btn) btn.textContent = uploadedAudioEl.muted ? '取消靜音' : '靜音';
+    }    function ensureAudioContext() {
       if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
       if (audioCtx.state === 'suspended') audioCtx.resume();
     }
