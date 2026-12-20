@@ -246,7 +246,13 @@
   <div id="playlist-editor-source" class="hidden">
     <div class="sub-box">
       <span class="sub-box-label">📂 上傳音樂檔（MP3 / WAV / M4A / OGG）</span>
-      <input id="audio-upload-input" type="file" accept="audio/*" multiple onchange="handleAudioFilesUpload(event)" />
+      <input 
+        id="audio-upload-input" 
+        type="file" 
+        accept="audio/*,video/mp4,video/quicktime,.m4a,.mp3,.wav,.ogg"
+        multiple
+        onchange="handleAudioFilesUpload(event)"
+      />
     </div>
     <form class="sub-box" onsubmit="saveTrack(event)">
       <span class="sub-box-label">🎹 新增 / 編輯曲目</span>
@@ -297,7 +303,7 @@
       '「每一段專注的時間，都在替未來的你累積底氣。」',
       '「累了就喝口水、伸個懶腰，休息也是學習的一部分。」'
     ];
-    
+
     function getTodayISO() {
       const n = new Date();
       return `${n.getFullYear()}-${String(n.getMonth()+1).padStart(2,'0')}-${String(n.getDate()).padStart(2,'0')}`;
@@ -462,12 +468,24 @@
     // 歌單
     async function handleAudioFilesUpload(e) {
       for (const file of Array.from(e.target.files || [])) {
-        const id = 'upload-' + Date.now() + '-' + Math.random().toString(36).slice(2,7);
+        if (!file || file.size === 0) continue;
+        const id = 'upload-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
         await saveAudioBlobToIDB(id, file);
-        state.tracks.unshift({ id, title: file.name.replace(/\.[^/.]+$/, ''), sourceType: 'uploaded', vibe: 'uploaded', note: `本機音檔（${(file.size/1048576).toFixed(1)} MB）` });
+        const isVideo = (file.type || '').startsWith('video/') || /\.(mov|mp4|m4v)$/i.test(file.name);
+        state.tracks.unshift({
+          id,
+          title: file.name.replace(/\.[^/.]+$/, ''),
+          sourceType: 'uploaded',
+          vibe: 'uploaded',
+          note: `${isVideo ? '相簿影片音軌' : '本機音檔'}（${(file.size / 1048576).toFixed(1)} MB）`
+        });
         if (!state.selectedTrackId) state.selectedTrackId = id;
       }
-      e.target.value = ''; saveState(); renderHubTracks(); renderFocusTracks(); updateNowPlayingUI();
+      e.target.value = '';
+      saveState();
+      renderHubTracks();
+      renderFocusTracks();
+      updateNowPlayingUI();
     }
     function saveTrack(e) {
       e.preventDefault();
